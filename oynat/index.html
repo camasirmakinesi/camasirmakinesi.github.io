@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="tr">
 
@@ -103,6 +104,10 @@
         }
 
         .title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
             padding: 13px 14px;
             overflow: hidden;
             background: var(--surface);
@@ -112,6 +117,11 @@
             color: var(--text);
             font-size: 14px;
             font-weight: 600;
+        }
+
+        .title-text {
+            min-width: 0;
+            overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
@@ -124,12 +134,22 @@
             border-radius: 8px;
         }
 
+        .item-row {
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .item-row:last-child {
+            border-bottom: 0;
+        }
+
         .item {
             display: block;
-            width: 100%;
+            flex: 1;
+            min-width: 0;
             padding: 13px 14px;
             border: 0;
-            border-bottom: 1px solid var(--border);
             border-left: 2px solid transparent;
             background: transparent;
             color: var(--muted);
@@ -138,10 +158,6 @@
             line-height: 1.4;
             text-align: left;
             cursor: pointer;
-        }
-
-        .item:last-child {
-            border-bottom: 0;
         }
 
         .item:hover {
@@ -153,6 +169,47 @@
             background: var(--selected);
             border-left-color: var(--selected-border);
             color: var(--text);
+        }
+
+        .download {
+            display: inline-flex;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-2);
+            color: var(--text);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition:
+                background .15s,
+                border-color .15s;
+        }
+
+        .download:hover {
+            background: var(--selected);
+            border-color: var(--selected-border);
+        }
+
+        .download-icon {
+            font-size: 15px;
+            line-height: 1;
+        }
+
+        .list-download {
+            margin-right: 10px;
+            padding: 6px 9px;
+            font-size: 11px;
+        }
+
+        .download[hidden] {
+            display: none;
         }
 
         .status {
@@ -183,6 +240,14 @@
             .list {
                 max-height: 300px;
             }
+
+            .title {
+                padding: 11px;
+            }
+
+            .download {
+                padding: 7px 9px;
+            }
         }
     </style>
 </head>
@@ -200,6 +265,7 @@
         <div class="layout">
 
             <section>
+
                 <div class="player">
                     <video id="video" controls playsinline preload="metadata">
                     </video>
@@ -207,13 +273,29 @@
 
                 <div id="currentTitle" class="title">
 
+                    <span class="title-text">
+                        Video seçilmedi
+                    </span>
+
+                    <a
+                        id="mainDownload"
+                        class="download"
+                        hidden
+                    >
+                        <span class="download-icon">↓</span>
+                        İndir
+                    </a>
+
                 </div>
+
             </section>
 
             <aside id="list" class="list">
+
                 <div class="status">
                     Yükleniyor...
                 </div>
+
             </aside>
 
         </div>
@@ -221,6 +303,8 @@
     </main>
 
     <script>
+
+        // const JSON_URL = "asd.com/asd.json";
         const JSON_URL = "https://raw.githubusercontent.com/camasirmakinesi/data/refs/heads/main/oynat/oynat.json";
 
         const root = document.documentElement;
@@ -228,16 +312,24 @@
         const list = document.getElementById("list");
         const currentTitle = document.getElementById("currentTitle");
         const theme = document.getElementById("theme");
+        const mainDownload = document.getElementById("mainDownload");
+
+        const titleText = currentTitle.querySelector(".title-text");
+
+        // Tema ayarları
 
         const savedTheme = localStorage.getItem("video-theme");
 
         if (savedTheme === "light") {
+
             root.classList.add("light");
             root.style.colorScheme = "light";
             theme.textContent = "☾ Dark";
+
         }
 
         theme.addEventListener("click", () => {
+
             const light = root.classList.toggle("light");
 
             root.style.colorScheme = light ? "light" : "dark";
@@ -250,69 +342,163 @@
                 "video-theme",
                 light ? "light" : "dark"
             );
+
         });
 
+        // İndirme bağlantısı hazırla
+
+        function prepareDownload(link, url, name) {
+
+            link.href = url;
+
+            const filename = name.toLowerCase().endsWith(".mp4")
+                ? name
+                : name + ".mp4";
+
+            link.download = filename;
+
+        }
+
+        // Video oynatma
+
+        function playVideo(item, button, index) {
+
+            list.querySelectorAll(".item").forEach(element => {
+
+                element.classList.remove("active");
+
+            });
+
+            button.classList.add("active");
+
+            const name = item.name || "Video " + (index + 1);
+
+            video.src = item.url;
+
+            titleText.textContent = name;
+
+            prepareDownload(
+                mainDownload,
+                item.url,
+                name
+            );
+
+            mainDownload.hidden = false;
+
+            video.load();
+
+            video.play().catch(() => { });
+
+        }
+
+        // JSON verilerini yükle
+
         fetch(JSON_URL)
+
             .then(response => {
+
                 if (!response.ok) {
-                    throw new Error();
+                    throw new Error("JSON yüklenemedi");
                 }
 
                 return response.json();
+
             })
+
             .then(videos => {
+
                 if (!Array.isArray(videos)) {
-                    throw new Error();
+                    throw new Error("Geçersiz veri");
                 }
 
                 list.innerHTML = "";
 
-                const validVideos = videos.filter(
-                    item => item && item.url && item.isActive === true
+                const validVideos = videos.filter(item =>
+                    item &&
+                    item.url &&
+                    item.isActive === true
                 );
 
                 if (!validVideos.length) {
+
                     list.innerHTML =
                         '<div class="status">yok</div>';
+
                     return;
+
                 }
 
                 validVideos.forEach((item, index) => {
+
+                    const name = item.name || "Video " + (index + 1);
+
+                    // Satır
+
+                    const row = document.createElement("div");
+
+                    row.className = "item-row";
+
+                    // Video butonu
+
                     const button = document.createElement("button");
 
                     button.type = "button";
                     button.className = "item";
-                    button.textContent =
-                        item.name || "Video " + (index + 1);
+                    button.textContent = name;
 
                     button.addEventListener("click", () => {
-                        list
-                            .querySelectorAll(".item")
-                            .forEach(element => {
-                                element.classList.remove("active");
-                            });
 
-                        button.classList.add("active");
+                        playVideo(item, button, index);
 
-                        video.src = item.url;
-                        currentTitle.textContent =
-                            item.name || "Video " + (index + 1);
-
-                        video.load();
-                        video.play().catch(() => { });
                     });
 
-                    list.appendChild(button);
+                    // İndirme butonu
+
+                    const download = document.createElement("a");
+
+                    download.className = "download list-download";
+
+                    download.innerHTML =
+                        '<span class="download-icon">↓</span> İndir';
+
+                    prepareDownload(
+                        download,
+                        item.url,
+                        name
+                    );
+
+                    download.addEventListener("click", event => {
+
+                        event.stopPropagation();
+
+                    });
+
+                    // Elemanları yerleştir
+
+                    row.appendChild(button);
+                    row.appendChild(download);
+
+                    list.appendChild(row);
+
+                    // İlk videoyu otomatik oynat
 
                     if (index === 0) {
-                        button.click();
+
+                        playVideo(item, button, index);
+
                     }
+
                 });
+
             })
+
             .catch(() => {
+
                 list.innerHTML =
                     '<div class="status error">yok</div>';
+
             });
+
     </script>
 
 </body>
